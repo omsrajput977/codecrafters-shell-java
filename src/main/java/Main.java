@@ -9,7 +9,7 @@ import java.util.ArrayList;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
-        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
+        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
         File currentDir = new File(System.getProperty("user.dir"));
 
         while (true) {
@@ -123,6 +123,10 @@ public class Main {
                 
                 if (baseCommand.equals("pwd")) {
                     System.out.println(currentDir.getAbsolutePath());
+                    continue;
+                }
+
+                if (baseCommand.equals("jobs")) {
                     continue;
                 }
 

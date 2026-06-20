@@ -13,10 +13,15 @@ public class Main {
             
             String command = scanner.nextLine().trim();
             
-            // Handle the exit builtin command
-            // CodeCrafters sometimes tests with "exit" or "exit 0", so handling both is safe
             if (command.equals("exit") || command.startsWith("exit ")) {
                 break; 
+            }
+            
+            // Handle the echo builtin command
+            if (command.startsWith("echo ")) {
+                // Print everything after "echo " (which is index 5 onwards)
+                System.out.println(command.substring(5));
+                continue;
             }
             
             if (!command.isEmpty()) {

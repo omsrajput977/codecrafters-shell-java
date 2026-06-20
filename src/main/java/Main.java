@@ -1,3 +1,4 @@
+import java.io.File;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -5,7 +6,6 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         
-        // Using a Set for O(1) lookups makes it easy to add more builtins later
         Set<String> builtins = Set.of("echo", "exit", "type");
 
         while (true) {
@@ -29,10 +29,31 @@ public class Main {
             // Handle the type builtin command
             if (command.startsWith("type ")) {
                 String target = command.substring(5);
+                
                 if (builtins.contains(target)) {
                     System.out.println(target + " is a shell builtin");
                 } else {
-                    System.out.println(target + ": not found");
+                    String pathEnv = System.getenv("PATH");
+                    boolean found = false;
+                    
+                    if (pathEnv != null) {
+                        // Split the PATH variable by the colon delimiter
+                        String[] paths = pathEnv.split(":");
+                        
+                        for (String path : paths) {
+                            File file = new File(path, target);
+                            // Check if the file exists and has execute permissions
+                            if (file.exists() && file.isFile() && file.canExecute()) {
+                                System.out.println(target + " is " + file.getAbsolutePath());
+                                found = true;
+                                break; // Stop searching once found
+                            }
+                        }
+                    }
+                    
+                    if (!found) {
+                        System.out.println(target + ": not found");
+                    }
                 }
                 continue;
             }

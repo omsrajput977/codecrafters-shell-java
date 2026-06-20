@@ -149,6 +149,23 @@ public class Main {
                 }
 
                 if (baseCommand.equals("jobs")) {
+                    List<Job> activeJobs = new ArrayList<>();
+                    for (Job job : jobsList) {
+                        if (job.process.isAlive()) {
+                            activeJobs.add(job);
+                        }
+                    }
+                    
+                    for (int i = 0; i < activeJobs.size(); i++) {
+                        Job job = activeJobs.get(i);
+                        String marker = " ";
+                        if (i == activeJobs.size() - 1) {
+                            marker = "+";
+                        } else if (i == activeJobs.size() - 2) {
+                            marker = "-";
+                        }
+                        System.out.println("[" + job.jobNum + "]" + marker + "  " + String.format("%-24s", "Running") + job.command);
+                    }
                     continue;
                 }
 

@@ -28,6 +28,26 @@ public class Main {
         int jobCounter = 1;
 
         while (true) {
+            List<Job> reaped = new ArrayList<>();
+            for (int i = 0; i < jobsList.size(); i++) {
+                Job job = jobsList.get(i);
+                if (!job.process.isAlive()) {
+                    String marker = " ";
+                    if (i == jobsList.size() - 1) {
+                        marker = "+";
+                    } else if (i == jobsList.size() - 2) {
+                        marker = "-";
+                    }
+                    String cmdStr = job.command;
+                    if (cmdStr.endsWith("&")) {
+                        cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
+                    }
+                    System.out.println("[" + job.jobNum + "]" + marker + "  " + String.format("%-24s", "Done") + cmdStr);
+                    reaped.add(job);
+                }
+            }
+            jobsList.removeAll(reaped);
+
             System.out.print("$ ");
             
             if (!scanner.hasNextLine()) {

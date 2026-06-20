@@ -132,18 +132,32 @@ public class Main {
         List<String> args = new ArrayList<>();
         StringBuilder currentArg = new StringBuilder();
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
         boolean inWord = false;
 
         for (int i = 0; i < commandLine.length(); i++) {
             char c = commandLine.charAt(i);
 
-            if (c == '\'') {
-                inSingleQuotes = !inSingleQuotes;
-                inWord = true;
-            } else if (inSingleQuotes) {
-                currentArg.append(c);
+            if (inSingleQuotes) {
+                if (c == '\'') {
+                    inSingleQuotes = false;
+                } else {
+                    currentArg.append(c);
+                }
+            } else if (inDoubleQuotes) {
+                if (c == '"') {
+                    inDoubleQuotes = false;
+                } else {
+                    currentArg.append(c);
+                }
             } else {
-                if (c == ' ' || c == '\t') {
+                if (c == '\'') {
+                    inSingleQuotes = true;
+                    inWord = true;
+                } else if (c == '"') {
+                    inDoubleQuotes = true;
+                    inWord = true;
+                } else if (c == ' ' || c == '\t') {
                     if (inWord) {
                         args.add(currentArg.toString());
                         currentArg.setLength(0);

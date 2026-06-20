@@ -5,7 +5,8 @@ import java.util.Set;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
-        Set<String> builtins = Set.of("echo", "exit", "type", "pwd");
+        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
+        File currentDir = new File(System.getProperty("user.dir"));
 
         while (true) {
             System.out.print("$ ");
@@ -22,7 +23,27 @@ public class Main {
             }
             
             if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDir.getAbsolutePath());
+                continue;
+            }
+
+            if (command.startsWith("cd ")) {
+                String targetDir = command.substring(3);
+                File file = new File(targetDir);
+                if (!file.isAbsolute()) {
+                    file = new File(currentDir, targetDir);
+                }
+                try {
+                    file = file.getCanonicalFile();
+                    if (file.exists() && file.isDirectory()) {
+                        currentDir = file;
+                        System.setProperty("user.dir", currentDir.getAbsolutePath());
+                    } else {
+                        System.out.println("cd: " + targetDir + ": No such file or directory");
+                    }
+                } catch (Exception e) {
+                    System.out.println("cd: " + targetDir + ": No such file or directory");
+                }
                 continue;
             }
             
@@ -75,6 +96,7 @@ public class Main {
                         // We leave it as the base command name so Arg #0 matches exactly.
                         
                         ProcessBuilder pb = new ProcessBuilder(parts);
+                        pb.directory(currentDir);
                         pb.inheritIO(); 
                         Process process = pb.start();
                         process.waitFor(); 

@@ -31,6 +31,7 @@ public class Main {
             boolean appendStdout = false;
             String redirectErrFile = null;
             boolean redirectStderr = false;
+            boolean appendStderr = false;
             
             for (int i = 0; i < parsedArgs.size(); i++) {
                 String arg = parsedArgs.get(i);
@@ -56,6 +57,16 @@ public class Main {
                     if (i + 1 < parsedArgs.size()) {
                         redirectErrFile = parsedArgs.get(i + 1);
                         redirectStderr = true;
+                        appendStderr = false;
+                        parsedArgs.remove(i + 1);
+                        parsedArgs.remove(i);
+                        i--;
+                    }
+                } else if (arg.equals("2>>")) {
+                    if (i + 1 < parsedArgs.size()) {
+                        redirectErrFile = parsedArgs.get(i + 1);
+                        redirectStderr = true;
+                        appendStderr = true;
                         parsedArgs.remove(i + 1);
                         parsedArgs.remove(i);
                         i--;
@@ -95,7 +106,7 @@ public class Main {
                     if (parent != null) {
                         parent.mkdirs();
                     }
-                    redirectErrStream = new PrintStream(new FileOutputStream(file));
+                    redirectErrStream = new PrintStream(new FileOutputStream(file, appendStderr));
                     System.setErr(redirectErrStream);
                 } catch (Exception e) {
                     System.err.println("Error redirecting error output: " + e.getMessage());
@@ -227,7 +238,11 @@ public class Main {
                             if (!file.isAbsolute()) {
                                 file = new File(currentDir, redirectErrFile);
                             }
-                            pb.redirectError(file);
+                            if (appendStderr) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.to(file));
+                            }
                         } else {
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                         }

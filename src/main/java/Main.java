@@ -27,8 +27,15 @@ public class Main {
                 continue;
             }
 
-            if (command.startsWith("cd ")) {
-                String targetDir = command.substring(3);
+            if (command.equals("cd") || command.startsWith("cd ")) {
+                String targetDir = command.equals("cd") ? "~" : command.substring(3);
+                if (targetDir.startsWith("~")) {
+                    String home = System.getenv("HOME");
+                    if (home == null) {
+                        home = System.getProperty("user.home");
+                    }
+                    targetDir = home + targetDir.substring(1);
+                }
                 File file = new File(targetDir);
                 if (!file.isAbsolute()) {
                     file = new File(currentDir, targetDir);

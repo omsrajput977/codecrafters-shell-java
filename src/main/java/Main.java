@@ -99,24 +99,41 @@ public class Main {
             
             // Handle external programs
             String programName = baseCommand;
-            String pathEnv = System.getenv("PATH");
             boolean found = false;
-            
-            if (pathEnv != null) {
-                String[] paths = pathEnv.split(":");
-                for (String path : paths) {
-                    File file = new File(path, programName);
-                    
-                    if (file.exists() && file.isFile() && file.canExecute()) {
-                        ProcessBuilder pb = new ProcessBuilder(parsedArgs);
-                        pb.directory(currentDir);
-                        pb.inheritIO(); 
-                        Process process = pb.start();
-                        process.waitFor(); 
-                        
-                        found = true;
-                        break;
+            File exeFile = null;
+
+            if (programName.startsWith("/") || programName.startsWith("./") || programName.startsWith("../") || programName.contains("/")) {
+                File file = new File(programName);
+                if (!file.isAbsolute()) {
+                    file = new File(currentDir, programName);
+                }
+                if (file.exists() && file.isFile() && file.canExecute()) {
+                    exeFile = file;
+                }
+            } else {
+                String pathEnv = System.getenv("PATH");
+                if (pathEnv != null) {
+                    String[] paths = pathEnv.split(":");
+                    for (String path : paths) {
+                        File file = new File(path, programName);
+                        if (file.exists() && file.isFile() && file.canExecute()) {
+                            exeFile = file;
+                            break;
+                        }
                     }
+                }
+            }
+
+            if (exeFile != null) {
+                try {
+                    ProcessBuilder pb = new ProcessBuilder(parsedArgs);
+                    pb.directory(currentDir);
+                    pb.inheritIO();
+                    Process process = pb.start();
+                    process.waitFor();
+                    found = true;
+                } catch (Exception e) {
+                    // handle exception
                 }
             }
             

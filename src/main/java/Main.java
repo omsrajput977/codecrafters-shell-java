@@ -151,7 +151,13 @@ public class Main {
                     currentArg.append(c);
                 }
             } else {
-                if (c == '\'') {
+                if (c == '\\') {
+                    if (i + 1 < commandLine.length()) {
+                        currentArg.append(commandLine.charAt(i + 1));
+                        i++;
+                        inWord = true;
+                    }
+                } else if (c == '\'') {
                     inSingleQuotes = true;
                     inWord = true;
                 } else if (c == '"') {

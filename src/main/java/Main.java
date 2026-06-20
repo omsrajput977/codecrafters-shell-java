@@ -9,13 +9,24 @@ import java.util.ArrayList;
 public class Main {
     static class Job {
         int jobNum;
-        Process process;
+        List<Process> processes;
         String command;
         
-        Job(int jobNum, Process process, String command) {
+        Job(int jobNum, List<Process> processes, String command) {
             this.jobNum = jobNum;
-            this.process = process;
+            this.processes = processes;
             this.command = command;
+        }
+
+        boolean isAlive() {
+            if (processes.isEmpty()) return false;
+            boolean lastAlive = processes.get(processes.size() - 1).isAlive();
+            if (!lastAlive) {
+                for (int i = 0; i < processes.size() - 1; i++) {
+                    processes.get(i).destroy();
+                }
+            }
+            return lastAlive;
         }
     }
     
@@ -30,7 +41,7 @@ public class Main {
             List<Job> reaped = new ArrayList<>();
             for (int i = 0; i < jobsList.size(); i++) {
                 Job job = jobsList.get(i);
-                if (!job.process.isAlive()) {
+                if (!job.isAlive()) {
                     String marker = " ";
                     if (i == jobsList.size() - 1) {
                         marker = "+";
@@ -55,6 +66,175 @@ public class Main {
             
             String commandLine = scanner.nextLine().trim();
             if (commandLine.isEmpty()) continue;
+
+            List<String> pipelineStages = splitPipeline(commandLine);
+            if (pipelineStages.size() > 1) {
+                // Parse args for all stages
+                List<List<String>> allStagesArgs = new ArrayList<>();
+                for (String stage : pipelineStages) {
+                    allStagesArgs.add(parseCommandLine(stage.trim()));
+                }
+
+                // Check background execution
+                boolean isPipelineBackground = false;
+                List<String> lastStageArgs = allStagesArgs.get(allStagesArgs.size() - 1);
+                if (!lastStageArgs.isEmpty() && lastStageArgs.get(lastStageArgs.size() - 1).equals("&")) {
+                    isPipelineBackground = true;
+                    lastStageArgs.remove(lastStageArgs.size() - 1);
+                }
+
+                // Check and resolve executables for all stages
+                List<File> exeFiles = new ArrayList<>();
+                boolean allFound = true;
+                for (int i = 0; i < allStagesArgs.size(); i++) {
+                    List<String> argsList = allStagesArgs.get(i);
+                    if (argsList.isEmpty()) {
+                        allFound = false;
+                        break;
+                    }
+                    String prog = argsList.get(0);
+                    File exe = findExecutable(prog, currentDir);
+                    if (exe == null) {
+                        System.err.println(prog + ": command not found");
+                        allFound = false;
+                        break;
+                    }
+                    exeFiles.add(exe);
+                }
+
+                if (allFound) {
+                    try {
+                        List<ProcessBuilder> builders = new ArrayList<>();
+                        for (int i = 0; i < allStagesArgs.size(); i++) {
+                            List<String> argsList = allStagesArgs.get(i);
+                            File exe = exeFiles.get(i);
+
+                            // Replace the program name with resolved absolute path
+                            List<String> cmdLineArgs = new ArrayList<>(argsList);
+                            cmdLineArgs.set(0, exe.getAbsolutePath());
+
+                            ProcessBuilder pb = new ProcessBuilder(cmdLineArgs);
+                            pb.directory(currentDir);
+
+                            // Parse redirection for this stage
+                            String redirectFile = null;
+                            boolean redirectStdout = false;
+                            boolean appendStdout = false;
+                            String redirectErrFile = null;
+                            boolean redirectStderr = false;
+                            boolean appendStderr = false;
+
+                            for (int j = 0; j < cmdLineArgs.size(); j++) {
+                                String arg = cmdLineArgs.get(j);
+                                if (arg.equals(">") || arg.equals("1>")) {
+                                    if (j + 1 < cmdLineArgs.size()) {
+                                        redirectFile = cmdLineArgs.get(j + 1);
+                                        redirectStdout = true;
+                                        appendStdout = false;
+                                        cmdLineArgs.remove(j + 1);
+                                        cmdLineArgs.remove(j);
+                                        j--;
+                                    }
+                                } else if (arg.equals(">>") || arg.equals("1>>")) {
+                                    if (j + 1 < cmdLineArgs.size()) {
+                                        redirectFile = cmdLineArgs.get(j + 1);
+                                        redirectStdout = true;
+                                        appendStdout = true;
+                                        cmdLineArgs.remove(j + 1);
+                                        cmdLineArgs.remove(j);
+                                        j--;
+                                    }
+                                } else if (arg.equals("2>")) {
+                                    if (j + 1 < cmdLineArgs.size()) {
+                                        redirectErrFile = cmdLineArgs.get(j + 1);
+                                        redirectStderr = true;
+                                        appendStderr = false;
+                                        cmdLineArgs.remove(j + 1);
+                                        cmdLineArgs.remove(j);
+                                        j--;
+                                    }
+                                } else if (arg.equals("2>>")) {
+                                    if (j + 1 < cmdLineArgs.size()) {
+                                        redirectErrFile = cmdLineArgs.get(j + 1);
+                                        redirectStderr = true;
+                                        appendStderr = true;
+                                        cmdLineArgs.remove(j + 1);
+                                        cmdLineArgs.remove(j);
+                                        j--;
+                                    }
+                                }
+                            }
+
+                            // Apply arguments back to process builder
+                            pb.command(cmdLineArgs);
+
+                            // Redirection settings
+                            // 1. Stderr redirection
+                            if (redirectStderr) {
+                                File file = new File(redirectErrFile);
+                                if (!file.isAbsolute()) {
+                                    file = new File(currentDir, redirectErrFile);
+                                }
+                                if (appendStderr) {
+                                    pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                                } else {
+                                    pb.redirectError(ProcessBuilder.Redirect.to(file));
+                                }
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+
+                            // 2. Stdout redirection (only for the last stage)
+                            if (i == allStagesArgs.size() - 1) {
+                                if (redirectStdout) {
+                                    File file = new File(redirectFile);
+                                    if (!file.isAbsolute()) {
+                                        file = new File(currentDir, redirectFile);
+                                    }
+                                    if (appendStdout) {
+                                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                                    } else {
+                                        pb.redirectOutput(ProcessBuilder.Redirect.to(file));
+                                    }
+                                } else {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                                }
+                            }
+
+                            builders.add(pb);
+                        }
+
+                        List<Process> pipeline = ProcessBuilder.startPipeline(builders);
+                        if (isPipelineBackground) {
+                            // Assign job number dynamically
+                            int nextJobNum = 1;
+                            if (!jobsList.isEmpty()) {
+                                int maxJobNum = 0;
+                                for (Job j : jobsList) {
+                                    if (j.jobNum > maxJobNum) {
+                                        maxJobNum = j.jobNum;
+                                    }
+                                }
+                                nextJobNum = maxJobNum + 1;
+                            }
+                            Process lastProcess = pipeline.get(pipeline.size() - 1);
+                            System.out.println("[" + nextJobNum + "] " + lastProcess.pid());
+                            jobsList.add(new Job(nextJobNum, pipeline, commandLine));
+                        } else {
+                            // Foreground pipeline: wait for the last process first
+                            Process lastProcess = pipeline.get(pipeline.size() - 1);
+                            lastProcess.waitFor();
+                            // Clean up/destroy other processes in the pipeline to prevent hangs/leaks
+                            for (int i = 0; i < pipeline.size() - 1; i++) {
+                                pipeline.get(i).destroy();
+                            }
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                }
+                continue;
+            }
             
             List<String> parsedArgs = parseCommandLine(commandLine);
             if (parsedArgs.isEmpty()) continue;
@@ -172,7 +352,7 @@ public class Main {
                     
                     for (int i = 0; i < jobsList.size(); i++) {
                         Job job = jobsList.get(i);
-                        boolean isAlive = job.process.isAlive();
+                        boolean isAlive = job.isAlive();
                         
                         String marker = " ";
                         if (i == jobsList.size() - 1) {
@@ -260,32 +440,9 @@ public class Main {
                     continue;
                 }
                 
-                // Handle external programs
                 String programName = baseCommand;
                 boolean found = false;
-                File exeFile = null;
-
-                if (programName.startsWith("/") || programName.startsWith("./") || programName.startsWith("../") || programName.contains("/")) {
-                    File file = new File(programName);
-                    if (!file.isAbsolute()) {
-                        file = new File(currentDir, programName);
-                    }
-                    if (file.exists() && file.isFile() && file.canExecute()) {
-                        exeFile = file;
-                    }
-                } else {
-                    String pathEnv = System.getenv("PATH");
-                    if (pathEnv != null) {
-                        String[] paths = pathEnv.split(":");
-                        for (String path : paths) {
-                            File file = new File(path, programName);
-                            if (file.exists() && file.isFile() && file.canExecute()) {
-                                exeFile = file;
-                                break;
-                            }
-                        }
-                    }
-                }
+                File exeFile = findExecutable(programName, currentDir);
 
                 if (exeFile != null) {
                     try {
@@ -332,7 +489,7 @@ public class Main {
                                 nextJobNum = maxJobNum + 1;
                             }
                             System.out.println("[" + nextJobNum + "] " + process.pid());
-                            jobsList.add(new Job(nextJobNum, process, commandLine));
+                            jobsList.add(new Job(nextJobNum, List.of(process), commandLine));
                         } else {
                             process.waitFor();
                         }
@@ -425,5 +582,71 @@ public class Main {
         }
 
         return args;
+    }
+
+    public static List<String> splitPipeline(String commandLine) {
+        List<String> stages = new ArrayList<>();
+        StringBuilder currentStage = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
+        boolean escaped = false;
+
+        for (int i = 0; i < commandLine.length(); i++) {
+            char c = commandLine.charAt(i);
+
+            if (escaped) {
+                currentStage.append(c);
+                escaped = false;
+            } else if (c == '\\') {
+                currentStage.append(c);
+                if (!inSingleQuotes) {
+                    escaped = true;
+                }
+            } else if (c == '\'') {
+                currentStage.append(c);
+                if (!inDoubleQuotes) {
+                    inSingleQuotes = !inSingleQuotes;
+                }
+            } else if (c == '"') {
+                currentStage.append(c);
+                if (!inSingleQuotes) {
+                    inDoubleQuotes = !inDoubleQuotes;
+                }
+            } else if (c == '|' && !inSingleQuotes && !inDoubleQuotes) {
+                stages.add(currentStage.toString());
+                currentStage.setLength(0);
+            } else {
+                currentStage.append(c);
+            }
+        }
+        stages.add(currentStage.toString());
+        return stages;
+    }
+
+    public static File findExecutable(String programName, File currentDir) {
+        if (programName.startsWith("/") || programName.startsWith("./") || programName.startsWith("../") || programName.contains("/")) {
+            File file = new File(programName);
+            if (!file.isAbsolute()) {
+                file = new File(currentDir, programName);
+            }
+            try {
+                file = file.getCanonicalFile();
+            } catch (Exception e) {}
+            if (file.exists() && file.isFile() && file.canExecute()) {
+                return file;
+            }
+        } else {
+            String pathEnv = System.getenv("PATH");
+            if (pathEnv != null) {
+                String[] paths = pathEnv.split(":");
+                for (String path : paths) {
+                    File file = new File(path, programName);
+                    if (file.exists() && file.isFile() && file.canExecute()) {
+                        return file;
+                    }
+                }
+            }
+        }
+        return null;
     }
 }

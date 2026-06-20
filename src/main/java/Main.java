@@ -149,23 +149,32 @@ public class Main {
                 }
 
                 if (baseCommand.equals("jobs")) {
-                    List<Job> activeJobs = new ArrayList<>();
-                    for (Job job : jobsList) {
-                        if (job.process.isAlive()) {
-                            activeJobs.add(job);
+                    List<Job> toRemove = new ArrayList<>();
+                    
+                    for (int i = 0; i < jobsList.size(); i++) {
+                        Job job = jobsList.get(i);
+                        boolean isAlive = job.process.isAlive();
+                        
+                        String marker = " ";
+                        if (i == jobsList.size() - 1) {
+                            marker = "+";
+                        } else if (i == jobsList.size() - 2) {
+                            marker = "-";
+                        }
+                        
+                        if (isAlive) {
+                            System.out.println("[" + job.jobNum + "]" + marker + "  " + String.format("%-24s", "Running") + job.command);
+                        } else {
+                            String cmdStr = job.command;
+                            if (cmdStr.endsWith("&")) {
+                                cmdStr = cmdStr.substring(0, cmdStr.length() - 1).trim();
+                            }
+                            System.out.println("[" + job.jobNum + "]" + marker + "  " + String.format("%-24s", "Done") + cmdStr);
+                            toRemove.add(job);
                         }
                     }
                     
-                    for (int i = 0; i < activeJobs.size(); i++) {
-                        Job job = activeJobs.get(i);
-                        String marker = " ";
-                        if (i == activeJobs.size() - 1) {
-                            marker = "+";
-                        } else if (i == activeJobs.size() - 2) {
-                            marker = "-";
-                        }
-                        System.out.println("[" + job.jobNum + "]" + marker + "  " + String.format("%-24s", "Running") + job.command);
-                    }
+                    jobsList.removeAll(toRemove);
                     continue;
                 }
 

@@ -5,7 +5,6 @@ import java.util.Set;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
-        
         Set<String> builtins = Set.of("echo", "exit", "type");
 
         while (true) {
@@ -16,6 +15,7 @@ public class Main {
             }
             
             String command = scanner.nextLine().trim();
+            if (command.isEmpty()) continue;
             
             if (command.equals("exit") || command.startsWith("exit ")) {
                 break; 
@@ -37,20 +37,16 @@ public class Main {
                     boolean found = false;
                     
                     if (pathEnv != null) {
-                        // Split the PATH variable by the colon delimiter
                         String[] paths = pathEnv.split(":");
-                        
                         for (String path : paths) {
                             File file = new File(path, target);
-                            // Check if the file exists and has execute permissions
                             if (file.exists() && file.isFile() && file.canExecute()) {
                                 System.out.println(target + " is " + file.getAbsolutePath());
                                 found = true;
-                                break; // Stop searching once found
+                                break;
                             }
                         }
                     }
-                    
                     if (!found) {
                         System.out.println(target + ": not found");
                     }
@@ -58,7 +54,33 @@ public class Main {
                 continue;
             }
             
-            if (!command.isEmpty()) {
+            // Handle external programs
+            String[] parts = command.split(" ");
+            String programName = parts[0];
+            String pathEnv = System.getenv("PATH");
+            boolean found = false;
+            
+            if (pathEnv != null) {
+                String[] paths = pathEnv.split(":");
+                for (String path : paths) {
+                    File file = new File(path, programName);
+                    
+                    if (file.exists() && file.isFile() && file.canExecute()) {
+                        // FIX: We no longer overwrite parts[0] with the absolute path.
+                        // We leave it as the base command name so Arg #0 matches exactly.
+                        
+                        ProcessBuilder pb = new ProcessBuilder(parts);
+                        pb.inheritIO(); 
+                        Process process = pb.start();
+                        process.waitFor(); 
+                        
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            
+            if (!found) {
                 System.out.println(command + ": command not found");
             }
         }

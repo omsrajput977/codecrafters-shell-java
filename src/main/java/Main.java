@@ -1,8 +1,12 @@
 import java.util.Scanner;
+import java.util.Set;
 
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
+        
+        // Using a Set for O(1) lookups makes it easy to add more builtins later
+        Set<String> builtins = Set.of("echo", "exit", "type");
 
         while (true) {
             System.out.print("$ ");
@@ -17,10 +21,19 @@ public class Main {
                 break; 
             }
             
-            // Handle the echo builtin command
             if (command.startsWith("echo ")) {
-                // Print everything after "echo " (which is index 5 onwards)
                 System.out.println(command.substring(5));
+                continue;
+            }
+            
+            // Handle the type builtin command
+            if (command.startsWith("type ")) {
+                String target = command.substring(5);
+                if (builtins.contains(target)) {
+                    System.out.println(target + " is a shell builtin");
+                } else {
+                    System.out.println(target + ": not found");
+                }
                 continue;
             }
             

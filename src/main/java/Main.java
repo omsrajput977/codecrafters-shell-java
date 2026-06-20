@@ -108,13 +108,18 @@ public class Main {
 
                 if (allFound) {
                     try {
-                        boolean isBuiltin0 = isBuiltin(allStagesArgs.get(0).get(0));
-                        boolean isBuiltin1 = isBuiltin(allStagesArgs.get(1).get(0));
+                        boolean allExternal = true;
+                        for (int i = 0; i < allStagesArgs.size(); i++) {
+                            if (isBuiltin(allStagesArgs.get(i).get(0))) {
+                                allExternal = false;
+                                break;
+                            }
+                        }
 
-                        if (!isBuiltin0 && !isBuiltin1) {
-                            // Case 1: Both are external
+                        if (allExternal) {
+                            // Case 1: All are external (supports N >= 2 commands)
                             List<ProcessBuilder> builders = new ArrayList<>();
-                            for (int i = 0; i < 2; i++) {
+                            for (int i = 0; i < allStagesArgs.size(); i++) {
                                 List<String> argsList = allStagesArgs.get(i);
                                 File exe = exeFiles.get(i);
 
@@ -193,7 +198,7 @@ public class Main {
                                 }
 
                                 // 2. Stdout redirection (only for the last stage)
-                                if (i == 1) {
+                                if (i == allStagesArgs.size() - 1) {
                                     if (redirectStdout) {
                                         File file = new File(redirectFile);
                                         if (!file.isAbsolute()) {
@@ -237,7 +242,10 @@ public class Main {
                                     pipeline.get(i).destroy();
                                 }
                             }
-                        } else if (isBuiltin0 && !isBuiltin1) {
+                        } else if (allStagesArgs.size() == 2) {
+                            boolean isBuiltin0 = isBuiltin(allStagesArgs.get(0).get(0));
+                            boolean isBuiltin1 = isBuiltin(allStagesArgs.get(1).get(0));
+                            if (isBuiltin0 && !isBuiltin1) {
                             // Case 2: Stage 0 is Builtin, Stage 1 is External
                             List<String> cmdLineArgs1 = new ArrayList<>(allStagesArgs.get(1));
                             cmdLineArgs1.set(0, exeFiles.get(1).getAbsolutePath());
@@ -723,6 +731,7 @@ public class Main {
                                 if (fosErr1 != null) fosErr1.close();
                             }
                         }
+                    }
                     } catch (Exception e) {
                         e.printStackTrace();
                     }

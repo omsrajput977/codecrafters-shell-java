@@ -7,10 +7,25 @@ import java.util.List;
 import java.util.ArrayList;
 
 public class Main {
+    static class Job {
+        int jobNum;
+        Process process;
+        String command;
+        
+        Job(int jobNum, Process process, String command) {
+            this.jobNum = jobNum;
+            this.process = process;
+            this.command = command;
+        }
+    }
+    
+    static List<Job> jobsList = new ArrayList<>();
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
         File currentDir = new File(System.getProperty("user.dir"));
+        int jobCounter = 1;
 
         while (true) {
             System.out.print("$ ");
@@ -23,6 +38,13 @@ public class Main {
             if (commandLine.isEmpty()) continue;
             
             List<String> parsedArgs = parseCommandLine(commandLine);
+            if (parsedArgs.isEmpty()) continue;
+            
+            boolean isBackground = false;
+            if (parsedArgs.get(parsedArgs.size() - 1).equals("&")) {
+                isBackground = true;
+                parsedArgs.remove(parsedArgs.size() - 1);
+            }
             if (parsedArgs.isEmpty()) continue;
             
             // Extract redirection
@@ -253,7 +275,13 @@ public class Main {
                         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         
                         Process process = pb.start();
-                        process.waitFor();
+                        if (isBackground) {
+                            System.out.println("[" + jobCounter + "] " + process.pid());
+                            jobsList.add(new Job(jobCounter, process, commandLine));
+                            jobCounter++;
+                        } else {
+                            process.waitFor();
+                        }
                         found = true;
                     } catch (Exception e) {
                         // handle exception

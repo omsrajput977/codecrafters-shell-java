@@ -28,19 +28,28 @@ public class Main {
             // Extract redirection
             String redirectFile = null;
             boolean redirectStdout = false;
-            int redirectIndex = -1;
+            String redirectErrFile = null;
+            boolean redirectStderr = false;
+            
             for (int i = 0; i < parsedArgs.size(); i++) {
                 String arg = parsedArgs.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
-                    redirectIndex = i;
-                    break;
+                    if (i + 1 < parsedArgs.size()) {
+                        redirectFile = parsedArgs.get(i + 1);
+                        redirectStdout = true;
+                        parsedArgs.remove(i + 1);
+                        parsedArgs.remove(i);
+                        i--;
+                    }
+                } else if (arg.equals("2>")) {
+                    if (i + 1 < parsedArgs.size()) {
+                        redirectErrFile = parsedArgs.get(i + 1);
+                        redirectStderr = true;
+                        parsedArgs.remove(i + 1);
+                        parsedArgs.remove(i);
+                        i--;
+                    }
                 }
-            }
-            if (redirectIndex != -1 && redirectIndex + 1 < parsedArgs.size()) {
-                redirectFile = parsedArgs.get(redirectIndex + 1);
-                redirectStdout = true;
-                parsedArgs.remove(redirectIndex + 1);
-                parsedArgs.remove(redirectIndex);
             }
             
             PrintStream originalOut = System.out;
@@ -59,6 +68,26 @@ public class Main {
                     System.setOut(redirectOutStream);
                 } catch (Exception e) {
                     System.err.println("Error redirecting output: " + e.getMessage());
+                    continue;
+                }
+            }
+            
+            PrintStream originalErr = System.err;
+            PrintStream redirectErrStream = null;
+            if (redirectStderr) {
+                try {
+                    File file = new File(redirectErrFile);
+                    if (!file.isAbsolute()) {
+                        file = new File(currentDir, redirectErrFile);
+                    }
+                    File parent = file.getParentFile();
+                    if (parent != null) {
+                        parent.mkdirs();
+                    }
+                    redirectErrStream = new PrintStream(new FileOutputStream(file));
+                    System.setErr(redirectErrStream);
+                } catch (Exception e) {
+                    System.err.println("Error redirecting error output: " + e.getMessage());
                     continue;
                 }
             }
@@ -175,11 +204,20 @@ public class Main {
                                 file = new File(currentDir, redirectFile);
                             }
                             pb.redirectOutput(file);
-                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         } else {
-                            pb.inheritIO();
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
+                        if (redirectStderr) {
+                            File file = new File(redirectErrFile);
+                            if (!file.isAbsolute()) {
+                                file = new File(currentDir, redirectErrFile);
+                            }
+                            pb.redirectError(file);
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        }
+                        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                        
                         Process process = pb.start();
                         process.waitFor();
                         found = true;
@@ -195,6 +233,10 @@ public class Main {
                 if (redirectStdout && redirectOutStream != null) {
                     redirectOutStream.close();
                     System.setOut(originalOut);
+                }
+                if (redirectStderr && redirectErrStream != null) {
+                    redirectErrStream.close();
+                    System.setErr(originalErr);
                 }
             }
         }

@@ -1,6 +1,8 @@
 import java.io.File;
 import java.util.Scanner;
 import java.util.Set;
+import java.util.List;
+import java.util.ArrayList;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -15,20 +17,25 @@ public class Main {
                 break; 
             }
             
-            String command = scanner.nextLine().trim();
-            if (command.isEmpty()) continue;
+            String commandLine = scanner.nextLine().trim();
+            if (commandLine.isEmpty()) continue;
             
-            if (command.equals("exit") || command.startsWith("exit ")) {
+            List<String> parsedArgs = parseCommandLine(commandLine);
+            if (parsedArgs.isEmpty()) continue;
+            
+            String baseCommand = parsedArgs.get(0);
+            
+            if (baseCommand.equals("exit")) {
                 break; 
             }
             
-            if (command.equals("pwd")) {
+            if (baseCommand.equals("pwd")) {
                 System.out.println(currentDir.getAbsolutePath());
                 continue;
             }
 
-            if (command.equals("cd") || command.startsWith("cd ")) {
-                String targetDir = command.equals("cd") ? "~" : command.substring(3);
+            if (baseCommand.equals("cd")) {
+                String targetDir = parsedArgs.size() > 1 ? parsedArgs.get(1) : "~";
                 if (targetDir.startsWith("~")) {
                     String home = System.getenv("HOME");
                     if (home == null) {
@@ -54,42 +61,44 @@ public class Main {
                 continue;
             }
             
-            if (command.startsWith("echo ")) {
-                System.out.println(command.substring(5));
+            if (baseCommand.equals("echo")) {
+                List<String> echoArgs = parsedArgs.subList(1, parsedArgs.size());
+                System.out.println(String.join(" ", echoArgs));
                 continue;
             }
             
             // Handle the type builtin command
-            if (command.startsWith("type ")) {
-                String target = command.substring(5);
-                
-                if (builtins.contains(target)) {
-                    System.out.println(target + " is a shell builtin");
-                } else {
-                    String pathEnv = System.getenv("PATH");
-                    boolean found = false;
+            if (baseCommand.equals("type")) {
+                if (parsedArgs.size() > 1) {
+                    String target = parsedArgs.get(1);
                     
-                    if (pathEnv != null) {
-                        String[] paths = pathEnv.split(":");
-                        for (String path : paths) {
-                            File file = new File(path, target);
-                            if (file.exists() && file.isFile() && file.canExecute()) {
-                                System.out.println(target + " is " + file.getAbsolutePath());
-                                found = true;
-                                break;
+                    if (builtins.contains(target)) {
+                        System.out.println(target + " is a shell builtin");
+                    } else {
+                        String pathEnv = System.getenv("PATH");
+                        boolean found = false;
+                        
+                        if (pathEnv != null) {
+                            String[] paths = pathEnv.split(":");
+                            for (String path : paths) {
+                                File file = new File(path, target);
+                                if (file.exists() && file.isFile() && file.canExecute()) {
+                                    System.out.println(target + " is " + file.getAbsolutePath());
+                                    found = true;
+                                    break;
+                                }
                             }
                         }
-                    }
-                    if (!found) {
-                        System.out.println(target + ": not found");
+                        if (!found) {
+                            System.out.println(target + ": not found");
+                        }
                     }
                 }
                 continue;
             }
             
             // Handle external programs
-            String[] parts = command.split(" ");
-            String programName = parts[0];
+            String programName = baseCommand;
             String pathEnv = System.getenv("PATH");
             boolean found = false;
             
@@ -99,10 +108,7 @@ public class Main {
                     File file = new File(path, programName);
                     
                     if (file.exists() && file.isFile() && file.canExecute()) {
-                        // FIX: We no longer overwrite parts[0] with the absolute path.
-                        // We leave it as the base command name so Arg #0 matches exactly.
-                        
-                        ProcessBuilder pb = new ProcessBuilder(parts);
+                        ProcessBuilder pb = new ProcessBuilder(parsedArgs);
                         pb.directory(currentDir);
                         pb.inheritIO(); 
                         Process process = pb.start();
@@ -115,10 +121,45 @@ public class Main {
             }
             
             if (!found) {
-                System.out.println(command + ": command not found");
+                System.out.println(commandLine + ": command not found");
             }
         }
         
         scanner.close();
+    }
+
+    public static List<String> parseCommandLine(String commandLine) {
+        List<String> args = new ArrayList<>();
+        StringBuilder currentArg = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean inWord = false;
+
+        for (int i = 0; i < commandLine.length(); i++) {
+            char c = commandLine.charAt(i);
+
+            if (c == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                inWord = true;
+            } else if (inSingleQuotes) {
+                currentArg.append(c);
+            } else {
+                if (c == ' ' || c == '\t') {
+                    if (inWord) {
+                        args.add(currentArg.toString());
+                        currentArg.setLength(0);
+                        inWord = false;
+                    }
+                } else {
+                    inWord = true;
+                    currentArg.append(c);
+                }
+            }
+        }
+
+        if (inWord) {
+            args.add(currentArg.toString());
+        }
+
+        return args;
     }
 }

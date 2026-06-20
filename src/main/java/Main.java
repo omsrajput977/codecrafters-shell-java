@@ -25,7 +25,6 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
         File currentDir = new File(System.getProperty("user.dir"));
-        int jobCounter = 1;
 
         while (true) {
             List<Job> reaped = new ArrayList<>();
@@ -322,9 +321,18 @@ public class Main {
                         
                         Process process = pb.start();
                         if (isBackground) {
-                            System.out.println("[" + jobCounter + "] " + process.pid());
-                            jobsList.add(new Job(jobCounter, process, commandLine));
-                            jobCounter++;
+                            int nextJobNum = 1;
+                            if (!jobsList.isEmpty()) {
+                                int maxJobNum = 0;
+                                for (Job j : jobsList) {
+                                    if (j.jobNum > maxJobNum) {
+                                        maxJobNum = j.jobNum;
+                                    }
+                                }
+                                nextJobNum = maxJobNum + 1;
+                            }
+                            System.out.println("[" + nextJobNum + "] " + process.pid());
+                            jobsList.add(new Job(nextJobNum, process, commandLine));
                         } else {
                             process.waitFor();
                         }
